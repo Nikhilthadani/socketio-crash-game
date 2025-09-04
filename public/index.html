@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Aviator Game Debug</title>
+    <!-- Load Socket.IO client from CDN -->
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #111;
+            color: #eee;
+            padding: 20px;
+        }
+
+        #log {
+            background: #222;
+            padding: 15px;
+            border-radius: 8px;
+            height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+        }
+
+        .waiting {
+            color: #00bcd4;
+        }
+
+        .multiplier {
+            color: #4caf50;
+        }
+
+        .ended {
+            color: #f44336;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>Aviator Game Realtime Debug</h2>
+    <div id="log"></div>
+
+    <script>
+        // io() is available globally from the CDN script
+        const socket = io("http://localhost:5000", {
+            transports: ["websocket"],
+        });
+
+        const logEl = document.getElementById("log");
+
+        function log(msg, cls = "") {
+            const div = document.createElement("div");
+            if (cls) div.classList.add(cls);
+            div.textContent = msg;
+            logEl.appendChild(div);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        socket.on("connect", () => {
+            log("✅ Connected: " + socket.id);
+        });
+
+        socket.on("waiting", (data) => {
+            log(`⏳ Round ${data.roundId} starts in ${data.countdown}s`, "waiting");
+        });
+
+        socket.on("multiplier", (data) => {
+            log(`📈 Round ${data.roundId} | Multiplier: ${data.mul}x`, "multiplier");
+        });
+
+        socket.on("ended", (data) => {
+            log(`💥 Round ${data.roundId} crashed at ${data.crashPoint}x`, "ended");
+        });
+
+        socket.on("disconnect", () => {
+            log("❌ Disconnected");
+        });
+    </script>
+</body>
+
+</html>

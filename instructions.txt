@@ -1,0 +1,6 @@
+Docker
+docker run --name postgres_db -e POSTGRES_USER=gsp_admin -e POSTGRES_PASSWORD=gsp@1234 -e POSTGRES_DB=aggregator -p 5432:5432 -v pg_gsp_data:/var/lib/postgresql/data  -d postgres:17
+
+
+Schemas:
+docker run --name postgres_db -e POSTGRES_USER=gsp_admin -e POSTGRES_PASSWORD='gsp@1234' -e POSTGRES_DB=aggregator -p 5432:5432 -v pg_gsp_data:/var/lib/postgresql/data  -d postgres:17
