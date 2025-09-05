@@ -41,14 +41,15 @@ export class SocketService {
         GameEvent.CASHOUT,
         (data: { roundId: number; multiplier: number; userName: string }) => {
           try {
-            this.gameService.cashout(
+            const totalWin = this.gameService.cashout(
               data.userName,
               data.multiplier,
               data.roundId
             );
+            socket.emit("cashoutSuccess", { win: totalWin });
           } catch (error) {
             console.log("Error while cashing out");
-            socket.emit("CashoutError", { message: "CashoutError" });
+            socket.emit("cashoutError", { message: "CashoutError" });
           }
         }
       );

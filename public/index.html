@@ -19,6 +19,7 @@
             padding: 15px;
             border-radius: 8px;
             height: 400px;
+            width: 400px;
             overflow-y: auto;
             font-family: monospace;
         }
@@ -34,46 +35,142 @@
         .ended {
             color: #f44336;
         }
+
+        #container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
     </style>
 </head>
 
 <body>
     <h2>Aviator Game Realtime Debug</h2>
-    <div id="log"></div>
-
+    <div id="container">
+        <div style="display: flex; justify-content: center;">
+            <button id="bet">Bet 20</button>
+            <button id="cashout">cashout</button>
+        </div>
+        <div>
+            <div id="wintxt">Winning will apear here</div>
+            <div id="time">Time Remaining: </div>
+        </div>
+        <div id="log"></div>
+    </div>
     <script>
+        const winElm = document.getElementById("wintxt");
+        const betBtn = document.getElementById('bet');
+        const cashoutBtn = document.getElementById('cashout');
+        const logEl = document.getElementById("log");
+        const timeElm = document.getElementById("time");
+        let currentBetAmt = 20;
+        let state;
+        let currentRoundId = 0;
+        let betDetails = null;
+        let cashoutDetails = null;
+        let currentMultiplier = 0;
+        const userName = generateUsername();
+        function generateUsername() {
+            return "USR" + Date.now().toString()
+        }
+        function calculateFinalWin() {
+            if (cashoutDetails) {
+                const mul = cashoutDetails.mul;
+                const bet = betDetails.bet;
+                const win = Number(mul) * Number(bet);
+                cashoutDetails.win = win;
+            }
+        }
+        function startTimer(sec) {
+            const timer = setInterval(() => {
+                timeElm.innerHTML = `Game starts in ${sec} Seconds`;
+                sec--;
+                if (sec < 0) {
+                    clearInterval(timer);
+                    timeElm.innerHTML = "Game Started!"
+                }
+            }, 1000)
+        }
+        function log(msg, cls = "") {
+            const div = document.createElement("div");
+            if (cls) div.classList.add(cls);
+            div.textContent = msg;
+            logEl.style.overflow = "scroll"
+            logEl.appendChild(div);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+
         // io() is available globally from the CDN script
         const socket = io("http://localhost:5000", {
             transports: ["websocket"],
         });
 
-        const logEl = document.getElementById("log");
 
-        function log(msg, cls = "") {
-            const div = document.createElement("div");
-            if (cls) div.classList.add(cls);
-            div.textContent = msg;
-            logEl.appendChild(div);
-            logEl.scrollTop = logEl.scrollHeight;
-        }
+        betBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (state === "WAITING") {
+                socket.emit("placeBet", { userName, roundId: currentRoundId, bet: currentBetAmt })
+            }
+        });
+
+        cashoutBtn.addEventListener('click', (e) => {
+            let mul = currentMultiplier;
+            e.preventDefault();
+            if (state === "RUNNING") {
+                socket.emit("cashout", { userName, roundId: currentRoundId, multiplier: mul })
+            }
+
+        })
+        socket.on("betPlaced", (data) => {
+            console.log("Bet placed!");
+            winElm.innerHTML = "Bet placed successfully!"
+            betDetails = { amount: currentBetAmt, roundId: currentRoundId }
+
+        })
+
+        socket.on("cashoutSuccess", (data) => {
+            winElm.innerHTML = "You Won " + data.win;
+            cashoutDetails.win = data.win;
+        })
+
+        socket.on('cashoutError', (data) => {
+            winElm.textContent = "Error" + JSON.stringify(data)
+            cashoutDetails.win = 0;
+        })
 
         socket.on("connect", () => {
             log("✅ Connected: " + socket.id);
         });
 
         socket.on("waiting", (data) => {
+            startTimer(data.countdown)
             log(`⏳ Round ${data.roundId} starts in ${data.countdown}s`, "waiting");
+            state = "WAITING";
+            currentRoundId = data.roundId;
+            countdown = data.countdown;
         });
 
         socket.on("multiplier", (data) => {
+            state = "RUNNING";
+            currentMultiplier = data.mul;
+            state = "RUNNING";
+            if (!cashoutDetails && winElm.innerHTML !== "" && betDetails) {
+                winElm.innerHTML = `${currentBetAmt * data.mul}`
+            }
             log(`📈 Round ${data.roundId} | Multiplier: ${data.mul}x`, "multiplier");
         });
 
         socket.on("ended", (data) => {
+            calculateFinalWin();
+            state = "ENDED";
+            currentRoundId = null;
+            winElm.textContent = cashoutDetails ? JSON.stringify(cashoutDetails) : 'Won 0'
             log(`💥 Round ${data.roundId} crashed at ${data.crashPoint}x`, "ended");
         });
 
         socket.on("disconnect", () => {
+            state = ""
             log("❌ Disconnected");
         });
     </script>
